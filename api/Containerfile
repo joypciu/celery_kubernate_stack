@@ -1,0 +1,26 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+ENV API_PORT=8000
+ENV GUNICORN_WORKERS=4
+ENV GUNICORN_LOG_LEVEL=info
+ENV DB_TYPE=sqlite
+ENV LOG_LEVEL=info
+ENV CORS_ORIGINS=*
+EXPOSE 8000
+
+COPY startup.sh .
+RUN chmod +x startup.sh
+
+CMD ["./startup.sh"]

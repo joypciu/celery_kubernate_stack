@@ -1,0 +1,43 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-pdb
+  namespace: multi-container-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: redis-pdb
+  namespace: multi-container-app
+spec:
+  maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: redis
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: celery-pdb
+  namespace: multi-container-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: celery-worker
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: celery-heavy-pdb
+  namespace: multi-container-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: celery-worker-heavy

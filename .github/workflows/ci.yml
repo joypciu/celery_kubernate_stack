@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          cd api
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio httpx
+
+      - name: Run tests
+        env:
+          DB_TYPE: sqlite
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+        run: |
+          cd api
+          python -m pytest tests/ -v --tb=short
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Podman
+        uses: redhat-actions/podman-setup@v1
+
+      - name: Build API image
+        run: podman build -f api/Containerfile -t api:latest api/
+
+      - name: Build Celery image
+        run: podman build -f celery_worker/Containerfile -t celery-worker:latest celery_worker/
+
+      - name: Build Nginx image
+        run: podman build -f nginx/Containerfile -t nginx-proxy:latest nginx/
+
+      - name: Verify images
+        run: podman images

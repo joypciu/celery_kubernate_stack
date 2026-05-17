@@ -1,0 +1,96 @@
+version: "3.8"
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --save 60 1
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - app-network
+
+  api:
+    build:
+      context: ../api
+      containerfile: Containerfile
+    container_name: api
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_DB=0
+      - GUNICORN_WORKERS=4
+      - GUNICORN_LOG_LEVEL=info
+      - DB_TYPE=sqlite
+    volumes:
+      - api_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - app-network
+
+  celery-worker:
+    build:
+      context: ../celery_worker
+      containerfile: Containerfile
+    container_name: celery-worker
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_DB=1
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  celery-worker-heavy:
+    build:
+      context: ../celery_worker
+      containerfile: Containerfile
+    container_name: celery-worker-heavy
+    command: celery -A celery_app.celery_app worker --loglevel=info --concurrency=2 -Q heavy,batch
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_DB=1
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  nginx:
+    build:
+      context: ../nginx
+      containerfile: Containerfile
+    container_name: nginx
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    networks:
+      - app-network
+
+volumes:
+  redis_data:
+  api_data:
+
+networks:
+  app-network:
+    driver: bridge

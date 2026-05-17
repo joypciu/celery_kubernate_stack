@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+gunicorn
+celery
+redis
+pydantic
+sqlalchemy
+aiosqlite
+asyncpg
+alembic
+pytest
+pytest-asyncio
+httpx
